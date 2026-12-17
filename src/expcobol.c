@@ -427,25 +427,25 @@ static void fill_items(Fill *f, const ExpCobItem *items, int n, unsigned char *b
 
 static void set_rc(unsigned char *ctl, int rc)
 {
-    put_digits(ctl + EXPCOB_CTL_RC, EXPCOB_CTL_RC_LEN, (unsigned long long)rc);
+    put_digits(ctl + EXPCOB_CTL_RC, EXPCOB_CTL_RC_SIZE, (unsigned long long)rc);
 }
 
 static void set_message(unsigned char *ctl, const char *message)
 {
-    put_string(ctl + EXPCOB_CTL_MESSAGE, EXPCOB_CTL_MESSAGE_LEN, message, 0, NULL);
+    put_string(ctl + EXPCOB_CTL_MESSAGE, EXPCOB_CTL_MESSAGE_SIZE, message, 0, NULL);
 }
 
 static int usage(unsigned char *ctl, const char *message)
 {
     set_rc(ctl, EXPCOB_RC_USAGE);
-    put_digits(ctl + EXPCOB_CTL_HTTP_STATUS, EXPCOB_CTL_HTTP_STATUS_LEN, 0);
+    put_digits(ctl + EXPCOB_CTL_HTTP_STATUS, EXPCOB_CTL_HTTP_STATUS_SIZE, 0);
     set_message(ctl, message);
     return EXPCOB_RC_USAGE;
 }
 
 static int slot_of(const unsigned char *ctl)
 {
-    long long h = field_number(ctl + EXPCOB_CTL_HANDLE, EXPCOB_CTL_HANDLE_LEN);
+    long long h = field_number(ctl + EXPCOB_CTL_HANDLE, EXPCOB_CTL_HANDLE_SIZE);
     if (h < 1 || h > EXPCOB_MAX_CLIENTS || slots[h - 1].client == NULL)
         return -1;
     return (int)h - 1;
@@ -457,27 +457,27 @@ int EXPCOPEN(unsigned char *ctl)
     char *url, *key, *siteaccess, *charset, *verify;
     long long timeout;
     ExpClient *client;
-    put_string(ctl + EXPCOB_CTL_CLIENT_SCHEMA, EXPCOB_CTL_CLIENT_SCHEMA_LEN, EXPCOB_SCHEMA_HASH, 0, NULL);
-    put_string(ctl + EXPCOB_CTL_CLIENT_VERSION, EXPCOB_CTL_CLIENT_VERSION_LEN, EXPCOB_VERSION, 0, NULL);
-    put_string(ctl + EXPCOB_CTL_TRANSPORT, EXPCOB_CTL_TRANSPORT_LEN, exp_net_transport(), 0, NULL);
-    put_string(ctl + EXPCOB_CTL_SERVED_SCHEMA, EXPCOB_CTL_SERVED_SCHEMA_LEN, NULL, 0, NULL);
-    put_digits(ctl + EXPCOB_CTL_HANDLE, EXPCOB_CTL_HANDLE_LEN, 0);
+    put_string(ctl + EXPCOB_CTL_CLIENT_SCHEMA, EXPCOB_CTL_CLIENT_SCHEMA_SIZE, EXPCOB_SCHEMA_HASH, 0, NULL);
+    put_string(ctl + EXPCOB_CTL_CLIENT_VERSION, EXPCOB_CTL_CLIENT_VERSION_SIZE, EXPCOB_VERSION, 0, NULL);
+    put_string(ctl + EXPCOB_CTL_TRANSPORT, EXPCOB_CTL_TRANSPORT_SIZE, exp_net_transport(), 0, NULL);
+    put_string(ctl + EXPCOB_CTL_SERVED_SCHEMA, EXPCOB_CTL_SERVED_SCHEMA_SIZE, NULL, 0, NULL);
+    put_digits(ctl + EXPCOB_CTL_HANDLE, EXPCOB_CTL_HANDLE_SIZE, 0);
     for (i = 0; i < EXPCOB_MAX_CLIENTS && slots[i].client != NULL; i++)
         ;
     if (i == EXPCOB_MAX_CLIENTS)
         return usage(ctl, "no free client: close one with EXPCCLOS first");
-    url = field_text(ctl + EXPCOB_CTL_BASE_URL, EXPCOB_CTL_BASE_URL_LEN);
+    url = field_text(ctl + EXPCOB_CTL_BASE_URL, EXPCOB_CTL_BASE_URL_SIZE);
     if (url == NULL)
         return usage(ctl, "EXP-CTL-BASE-URL is empty");
     client = exp_client_new(url);
     free(url);
     if (client == NULL)
         return usage(ctl, "EXP-CTL-BASE-URL is not a valid http:// or https:// URL");
-    key = field_text(ctl + EXPCOB_CTL_API_KEY, EXPCOB_CTL_API_KEY_LEN);
-    siteaccess = field_text(ctl + EXPCOB_CTL_SITEACCESS, EXPCOB_CTL_SITEACCESS_LEN);
-    charset = field_text(ctl + EXPCOB_CTL_CHARSET, EXPCOB_CTL_CHARSET_LEN);
-    verify = field_text(ctl + EXPCOB_CTL_VERIFY, EXPCOB_CTL_VERIFY_LEN);
-    timeout = field_number(ctl + EXPCOB_CTL_TIMEOUT, EXPCOB_CTL_TIMEOUT_LEN);
+    key = field_text(ctl + EXPCOB_CTL_API_KEY, EXPCOB_CTL_API_KEY_SIZE);
+    siteaccess = field_text(ctl + EXPCOB_CTL_SITEACCESS, EXPCOB_CTL_SITEACCESS_SIZE);
+    charset = field_text(ctl + EXPCOB_CTL_CHARSET, EXPCOB_CTL_CHARSET_SIZE);
+    verify = field_text(ctl + EXPCOB_CTL_VERIFY, EXPCOB_CTL_VERIFY_SIZE);
+    timeout = field_number(ctl + EXPCOB_CTL_TIMEOUT, EXPCOB_CTL_TIMEOUT_SIZE);
     if (key)
         exp_client_set_api_key(client, key);
     if (siteaccess)
@@ -494,8 +494,8 @@ int EXPCOPEN(unsigned char *ctl)
     free(siteaccess);
     free(charset);
     free(verify);
-    put_digits(ctl + EXPCOB_CTL_HANDLE, EXPCOB_CTL_HANDLE_LEN, (unsigned long long)(i + 1));
-    put_digits(ctl + EXPCOB_CTL_HTTP_STATUS, EXPCOB_CTL_HTTP_STATUS_LEN, 0);
+    put_digits(ctl + EXPCOB_CTL_HANDLE, EXPCOB_CTL_HANDLE_SIZE, (unsigned long long)(i + 1));
+    put_digits(ctl + EXPCOB_CTL_HTTP_STATUS, EXPCOB_CTL_HTTP_STATUS_SIZE, 0);
     set_message(ctl, NULL);
     set_rc(ctl, EXPCOB_RC_OK);
     return EXPCOB_RC_OK;
@@ -510,7 +510,7 @@ int EXPCCLOS(unsigned char *ctl)
     exp_free(slots[s].page);
     exp_client_free(slots[s].client);
     memset(&slots[s], 0, sizeof slots[s]);
-    put_digits(ctl + EXPCOB_CTL_HANDLE, EXPCOB_CTL_HANDLE_LEN, 0);
+    put_digits(ctl + EXPCOB_CTL_HANDLE, EXPCOB_CTL_HANDLE_SIZE, 0);
     set_message(ctl, NULL);
     set_rc(ctl, EXPCOB_RC_OK);
     return EXPCOB_RC_OK;
@@ -542,8 +542,8 @@ int expcob_end(ExpCobCall *call, void *answer, const ExpJson *raw, int keep)
     if (call->client == NULL)
         return call->rc;
     status = exp_client_status(call->client);
-    put_digits(ctl + EXPCOB_CTL_HTTP_STATUS, EXPCOB_CTL_HTTP_STATUS_LEN, (unsigned long long)(status > 0 ? status : 0));
-    put_string(ctl + EXPCOB_CTL_SERVED_SCHEMA, EXPCOB_CTL_SERVED_SCHEMA_LEN,
+    put_digits(ctl + EXPCOB_CTL_HTTP_STATUS, EXPCOB_CTL_HTTP_STATUS_SIZE, (unsigned long long)(status > 0 ? status : 0));
+    put_string(ctl + EXPCOB_CTL_SERVED_SCHEMA, EXPCOB_CTL_SERVED_SCHEMA_SIZE,
                exp_client_served_schema(call->client), 0, NULL);
     if (answer == NULL) {
         set_message(ctl, exp_client_error(call->client));
@@ -606,11 +606,11 @@ int EXPCFTXT(unsigned char *ctl, int item, unsigned char *ft)
     char *name, *text;
     Buf b = {NULL, 0, 0, 0};
     size_t len, offset, n;
-    put_digits(ft + EXPCOB_FTX_CHUNK_LEN, EXPCOB_FTX_CHUNK_LEN_LEN, 0);
-    put_digits(ft + EXPCOB_FTX_TOTAL_LEN, EXPCOB_FTX_TOTAL_LEN_LEN, 0);
+    put_digits(ft + EXPCOB_FTX_CHUNK_LEN, EXPCOB_FTX_CHUNK_LEN_SIZE, 0);
+    put_digits(ft + EXPCOB_FTX_TOTAL_LEN, EXPCOB_FTX_TOTAL_LEN_SIZE, 0);
     ft[EXPCOB_FTX_MORE] = 'N';
-    put_spaces(ft + EXPCOB_FTX_KIND, EXPCOB_FTX_KIND_LEN);
-    put_spaces(ft + EXPCOB_FTX_CHUNK, EXPCOB_FTX_CHUNK_LEN);
+    put_spaces(ft + EXPCOB_FTX_KIND, EXPCOB_FTX_KIND_SIZE);
+    put_spaces(ft + EXPCOB_FTX_CHUNK, EXPCOB_FTX_CHUNK_SIZE);
     if (s < 0)
         return usage(ctl, "the client is not open (EXP-CTL-HANDLE)");
     if (item == 0 && slots[s].content != NULL) {
@@ -622,7 +622,7 @@ int EXPCFTXT(unsigned char *ctl, int item, unsigned char *ft)
         set_message(ctl, item == 0 ? "no content was read on this client" : "no such item on the last page");
         return EXPCOB_RC_USAGE;
     }
-    name = field_text(ft + EXPCOB_FTX_NAME, EXPCOB_FTX_NAME_LEN);
+    name = field_text(ft + EXPCOB_FTX_NAME, EXPCOB_FTX_NAME_SIZE);
     v = name ? exp_json_get(fields, name) : NULL;
     free(name);
     if (v == NULL) {
@@ -630,22 +630,22 @@ int EXPCFTXT(unsigned char *ctl, int item, unsigned char *ft)
         set_message(ctl, "the content has no field of that name (EXP-FTX-NAME)");
         return EXPCOB_RC_REFUSED;
     }
-    put_string(ft + EXPCOB_FTX_KIND, EXPCOB_FTX_KIND_LEN, kind_name(v), 0, NULL);
+    put_string(ft + EXPCOB_FTX_KIND, EXPCOB_FTX_KIND_SIZE, kind_name(v), 0, NULL);
     text_of(&b, v);
     text = convert(b.data ? b.data : "", slots[s].latin1);
     free(b.data);
     if (text == NULL)
         return usage(ctl, "out of memory");
     len = strlen(text);
-    offset = (size_t)field_number(ft + EXPCOB_FTX_OFFSET, EXPCOB_FTX_OFFSET_LEN);
+    offset = (size_t)field_number(ft + EXPCOB_FTX_OFFSET, EXPCOB_FTX_OFFSET_SIZE);
     if (offset > len)
         offset = len;
-    n = fit(text + offset, len - offset, EXPCOB_FTX_CHUNK_LEN, slots[s].latin1);
+    n = fit(text + offset, len - offset, EXPCOB_FTX_CHUNK_SIZE, slots[s].latin1);
     if (n == 0 && len > offset)
         n = 1;   /* a chunk is never smaller than one character's first byte */
     memcpy(ft + EXPCOB_FTX_CHUNK, text + offset, n);
-    put_digits(ft + EXPCOB_FTX_CHUNK_LEN, EXPCOB_FTX_CHUNK_LEN_LEN, (unsigned long long)n);
-    put_digits(ft + EXPCOB_FTX_TOTAL_LEN, EXPCOB_FTX_TOTAL_LEN_LEN, (unsigned long long)len);
+    put_digits(ft + EXPCOB_FTX_CHUNK_LEN, EXPCOB_FTX_CHUNK_LEN_SIZE, (unsigned long long)n);
+    put_digits(ft + EXPCOB_FTX_TOTAL_LEN, EXPCOB_FTX_TOTAL_LEN_SIZE, (unsigned long long)len);
     ft[EXPCOB_FTX_MORE] = offset + n < len ? 'Y' : 'N';
     free(text);
     set_message(ctl, NULL);

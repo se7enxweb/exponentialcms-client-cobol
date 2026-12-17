@@ -19,6 +19,8 @@
 #ifndef EXPCOBOL_H
 #define EXPCOBOL_H
 
+#include <stddef.h>
+
 #include "exponential/exp_client.h"
 
 #define EXPCOB_RC_OK 0

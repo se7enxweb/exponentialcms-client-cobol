@@ -331,7 +331,7 @@ def main():
             cb.entry88(5, full + "-OFF", "'N'")
         cname = "EXPCOB_CTL_" + name.replace("-", "_")
         h.append(f"#define {cname} {off}")
-        h.append(f"#define {cname}_LEN {size}")
+        h.append(f"#define {cname}_SIZE {size}")
         off += size
     h.append(f"#define EXPCOB_CTL_LENGTH {off}")
     cb.write()
@@ -358,7 +358,7 @@ def main():
             cb.entry88(5, full + "-YES", "'Y'")
         cname = "EXPCOB_FTX_" + name.replace("-", "_")
         h.append(f"#define {cname} {off}")
-        h.append(f"#define {cname}_LEN {size}")
+        h.append(f"#define {cname}_SIZE {size}")
         off += size
     h.append(f"#define EXPCOB_FTX_LENGTH {off}")
     cb.write()
@@ -479,7 +479,7 @@ def main():
             if method == "get" and op["operationId"] not in CFG["operations"]:
                 offered.append(f"(not offered) {op['operationId']}  GET {path}")
 
-    head = ["/*", " * expcobol_gen.h - offsets and layouts of the COBOL records (copy/*.cpy).", " *"]
+    head = ["/*", " * expcobol_gen.h - offsets and layouts of the COBOL records (the copybooks in copy/).", " *"]
     head += [" * " + line for line in HEADER_LINES[:2] + C_SPDX]
     head += [" */", "#ifndef EXPCOBOL_GEN_H", "#define EXPCOBOL_GEN_H", "", '#include "expcobol.h"', "",
              f'#define EXPCOB_SCHEMA_HASH "{HASH}"', f'#define EXPCOB_VERSION "{VERSION}"', ""]
