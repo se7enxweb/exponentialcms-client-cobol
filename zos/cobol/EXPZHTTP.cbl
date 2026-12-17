@@ -42,7 +42,7 @@
        01  ZH-STEP                     PIC X(8).
        01  ZH-SHOW                     PIC Z(8)9.
        01  ZH-AGENT                    PIC X(60) VALUE
-           "User-Agent: exponentialcms-client-cobol-zos/0.0.1".
+           "User-Agent: exponentialcms-client-cobol-zos/0.0.2".
        01  ZH-ACCEPT                   PIC X(24) VALUE
            "Accept: application/json".
        LINKAGE SECTION.

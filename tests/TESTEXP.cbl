@@ -16,6 +16,9 @@
        COPY EXPPAGE.
        COPY EXPCLAS.
        COPY EXPFTXT.
+       COPY EXPEVER.
+       COPY EXPESRS.
+       COPY EXPACHK.
        01 WS-URL               PIC X(256).
        01 WS-WHAT              PIC X(50).
        01 WS-FAILS             PIC 9(4) VALUE 0.
@@ -40,6 +43,7 @@
            PERFORM TEST-NOT-OPEN
            PERFORM TEST-OPEN
            PERFORM TEST-VERSION
+           PERFORM TEST-NOT-MODIFIED
            PERFORM TEST-CONTENT
            PERFORM TEST-ERRORS
            PERFORM TEST-TRUNCATION
@@ -48,6 +52,8 @@
            PERFORM TEST-LIST
            PERFORM TEST-SEARCH
            PERFORM TEST-CLASS
+           PERFORM TEST-POST
+           PERFORM TEST-PROBLEM
            PERFORM TEST-CLOSE
            PERFORM TEST-LATIN1
            DISPLAY WS-CHECKS " checks, " WS-FAILS " failed"
@@ -109,6 +115,15 @@
            PERFORM LAYOUT-ONE
            MOVE "EXPCLAS" TO WS-NAME
            MOVE LENGTH OF EXP-CLASS TO WS-LEN
+           PERFORM LAYOUT-ONE
+           MOVE "EXPEVER" TO WS-NAME
+           MOVE LENGTH OF EXP-EDIT-VERSION TO WS-LEN
+           PERFORM LAYOUT-ONE
+           MOVE "EXPESRS" TO WS-NAME
+           MOVE LENGTH OF EXP-SCHEDULE-RESULT TO WS-LEN
+           PERFORM LAYOUT-ONE
+           MOVE "EXPACHK" TO WS-NAME
+           MOVE LENGTH OF EXP-ACCESS-CHECKS TO WS-LEN
            PERFORM LAYOUT-ONE.
 
        TEST-NOT-OPEN.
@@ -133,8 +148,8 @@
                PERFORM FAILED
            END-IF
            MOVE "the client schema and version" TO WS-WHAT
-           IF EXP-CTL-CLIENT-SCHEMA = "da5fb4df49c5"
-              AND EXP-CTL-CLIENT-VERSION = "0.0.1"
+           IF EXP-CTL-CLIENT-SCHEMA = "32822b8b68a6"
+              AND EXP-CTL-CLIENT-VERSION = "0.0.2"
               AND EXP-CTL-TRANSPORT = "curl"
                PERFORM PASSED
            ELSE
@@ -155,7 +170,22 @@
               AND EXP-VER-CLASSES = 95
               AND EXP-VER-TRUNC = 0
               AND EXP-CTL-HTTP-STATUS = 200
-              AND EXP-CTL-SERVED-SCHEMA = "da5fb4df49c5"
+              AND EXP-CTL-SERVED-SCHEMA = "32822b8b68a6"
+              AND EXP-CTL-ETAG = '"v1"'
+               PERFORM PASSED
+           ELSE
+               PERFORM FAILED
+           END-IF.
+
+       TEST-NOT-MODIFIED.
+           INITIALIZE EXP-REQUEST
+           MOVE EXP-CTL-ETAG TO EXP-REQ-IF-NONE-MATCH
+           CALL "EXPCVERS" USING EXP-CONTROL EXP-REQUEST EXP-VERSION
+           MOVE RETURN-CODE TO WS-RC
+           PERFORM CHECK-RC
+           MOVE "If-None-Match: 304 ends with 2" TO WS-WHAT
+           IF WS-RC = 2 AND EXP-CTL-HTTP-STATUS = 304
+              AND EXP-VER-KERNEL = SPACES
                PERFORM PASSED
            ELSE
                PERFORM FAILED
@@ -220,6 +250,8 @@
            MOVE "EXPCGETC 999: 404 ends with 8" TO WS-WHAT
            IF WS-RC = 8 AND EXP-CTL-HTTP-STATUS = 404
               AND EXP-CTL-MESSAGE NOT = SPACES
+              AND EXP-CTL-PROBLEM-CODE = "not_found"
+              AND EXP-CTL-REQUEST-ID = "req-mock"
               AND EXP-CON-ID = 0 AND EXP-CON-NAME = SPACES
                PERFORM PASSED
            ELSE
@@ -438,6 +470,54 @@
               AND EXP-CLF-OPTIONS-CNT(3) = 2
               AND EXP-CLO-NAME(3, 2) = "Blog"
               AND EXP-CLO-ID(3, 2) = 1
+               PERFORM PASSED
+           ELSE
+               PERFORM FAILED
+           END-IF.
+
+       TEST-POST.
+           INITIALIZE EXP-REQUEST
+           MOVE 57 TO EXP-REQ-OBJECT-ID
+           MOVE '{"fromVersion":3,"language":"eng-GB"}' TO EXP-REQ-BODY
+           CALL "EXPCDNEW" USING EXP-CONTROL EXP-REQUEST
+               EXP-EDIT-VERSION
+           MOVE RETURN-CODE TO WS-RC
+           PERFORM CHECK-RC
+           MOVE "EXPCDNEW: a POST with a JSON body" TO WS-WHAT
+           IF WS-RC = 0 AND EXP-EVR-OBJECT-ID = 57
+              AND EXP-EVR-VERSION = 4
+              AND EXP-EVR-STATUS = "draft"
+              AND EXP-EVR-MINE-YES
+              AND EXP-EVR-LANGUAGES-CNT = 1
+               PERFORM PASSED
+           ELSE
+               PERFORM FAILED
+           END-IF
+           INITIALIZE EXP-REQUEST
+           MOVE 57 TO EXP-REQ-OBJECT-ID
+           MOVE 4 TO EXP-REQ-VERSION
+           CALL "EXPCDPUB" USING EXP-CONTROL EXP-REQUEST
+               EXP-SCHEDULE-RESULT
+           MOVE RETURN-CODE TO WS-RC
+           MOVE "EXPCDPUB: a POST without a body" TO WS-WHAT
+           IF WS-RC = 0 AND EXP-ESR-STATUS = "published"
+              AND EXP-ESR-DEFERRED-NO
+               PERFORM PASSED
+           ELSE
+               PERFORM FAILED
+           END-IF.
+
+       TEST-PROBLEM.
+           INITIALIZE EXP-REQUEST
+           MOVE "content/read, content/edit" TO EXP-REQ-FUNCTIONS
+           CALL "EXPCACHK" USING EXP-CONTROL EXP-REQUEST
+               EXP-ACCESS-CHECKS
+           MOVE RETURN-CODE TO WS-RC
+           PERFORM CHECK-RC
+           MOVE "EXPCACHK: a 403 problem ends with 8" TO WS-WHAT
+           IF WS-RC = 8 AND EXP-CTL-HTTP-STATUS = 403
+              AND EXP-CTL-PROBLEM-CODE = "forbidden"
+              AND EXP-CTL-PROBLEM-TYPE = "about:blank"
                PERFORM PASSED
            ELSE
                PERFORM FAILED
