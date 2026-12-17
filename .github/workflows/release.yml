@@ -1,0 +1,46 @@
+name: Release
+
+# A tag v<version> on main whose version is the one in VERSION becomes a GitHub release with the source archive and
+# SHA256SUMS, after the whole CI passed for the tagged commit. A published version is never changed or replaced; the
+# next fix is the next version (the last position counts on: 0.0.9, 0.0.10).
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The tag is on main and is the version of VERSION and the generated code
+        run: |
+          VERSION=$(cat VERSION)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then echo "::error::the tag $GITHUB_REF_NAME is not v$VERSION"; exit 1; fi
+          grep -q "#define EXPCOB_VERSION \"$VERSION\"" src/expcobol_gen.h || { echo "::error::src/expcobol_gen.h is not $VERSION"; exit 1; }
+          grep -q "^VERSION = $VERSION\$" Makefile || { echo "::error::the Makefile is not $VERSION"; exit 1; }
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/main || { echo "::error::the tag is not on main"; exit 1; }
+      - name: The source archive and its checksum
+        run: |
+          name="exponentialcms-client-cobol-$VERSION"
+          git archive --format=tar --prefix="$name/" "$TAG" | gzip -n -9 > "$name.tar.gz"
+          sha256sum "$name.tar.gz" | tee SHA256SUMS
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 && { echo "the release exists"; exit 0; }
+          notes=$(awk "/^## $VERSION\$/{f=1;next} /^## /{f=0} f" CHANGELOG.md)
+          gh release create "$TAG" --title "$TAG" --notes "$notes" "exponentialcms-client-cobol-$VERSION.tar.gz" SHA256SUMS

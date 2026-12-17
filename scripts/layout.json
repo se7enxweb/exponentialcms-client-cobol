@@ -1,0 +1,131 @@
+{
+    "_about": "What scripts/generate.py makes of the contract: which answers become COBOL records, the copybook and data names, the PIC X lengths and the OCCURS limits. Every property of a schema becomes a field; a property not named here takes the default length of its type. Change this file, then run scripts/generate.sh.",
+    "defaults": {
+        "string": 255,
+        "dateTime": 25,
+        "integerDigits": 11,
+        "numberDigits": 11,
+        "numberScale": 6,
+        "listOccurs": 8
+    },
+    "lengths": {
+        "remoteId": 64,
+        "classIdentifier": 64,
+        "className": 128,
+        "language": 16,
+        "mainLanguage": 16,
+        "languages": 16,
+        "url": 512,
+        "href": 512,
+        "childrenHref": 512,
+        "urlAlias": 512,
+        "itemsHref": 512,
+        "sdlUrl": 512,
+        "self": 512,
+        "next": 512,
+        "prev": 512,
+        "nextCursor": 255,
+        "pathString": 255,
+        "identifier": 64,
+        "datatype": 32,
+        "schema": 128,
+        "graphqlType": 128,
+        "description": 512,
+        "kernel": 64,
+        "siteaccess": 64,
+        "schemaHash": 16,
+        "hash": 16,
+        "version": 16
+    },
+    "occurs": {
+        "languages": 8,
+        "apiVersions": 4
+    },
+    "records": [
+        {
+            "copybook": "EXPVERS",
+            "schema": "Version",
+            "record": "EXP-VERSION",
+            "prefix": "EXP-VER"
+        },
+        {
+            "copybook": "EXPCONT",
+            "schema": "Content",
+            "record": "EXP-CONTENT",
+            "prefix": "EXP-CON",
+            "prefixes": {"location": "EXP-CON-LOC"},
+            "fieldTable": {"occurs": 32, "text": 512}
+        },
+        {
+            "copybook": "EXPPAGE",
+            "schema": "ContentPage",
+            "record": "EXP-PAGE",
+            "prefix": "EXP-PAG",
+            "occurs": {"items": 20},
+            "prefixes": {"items": "EXP-ITM", "location": "EXP-ITM-LOC", "links": "EXP-PAG-LNK"},
+            "fieldTable": {"occurs": 16, "text": 256}
+        },
+        {
+            "copybook": "EXPCLAS",
+            "schema": "ContentClass",
+            "record": "EXP-CLASS",
+            "prefix": "EXP-CLS",
+            "occurs": {"fields": 64, "options": 16},
+            "prefixes": {"fields": "EXP-CLF", "options": "EXP-CLO"}
+        }
+    ],
+    "request": {
+        "copybook": "EXPREQ",
+        "record": "EXP-REQUEST",
+        "prefix": "EXP-REQ",
+        "lengths": {
+            "remoteId": 64,
+            "path": 512,
+            "lang": 16,
+            "imageAliases": 128,
+            "cursor": 255,
+            "sort": 32,
+            "order": 4,
+            "class": 255,
+            "q": 255,
+            "identifier": 64
+        }
+    },
+    "operations": {
+        "getVersion": "EXPCVERS",
+        "getContent": "EXPCGETC",
+        "getContentByRemoteId": "EXPCGETR",
+        "getLocation": "EXPCGETL",
+        "resolvePath": "EXPCRSLV",
+        "listChildren": "EXPCLIST",
+        "search": "EXPCSRCH",
+        "getClass": "EXPCCLAS"
+    },
+    "control": {
+        "copybook": "EXPCTL",
+        "record": "EXP-CONTROL",
+        "prefix": "EXP-CTL",
+        "fields": [
+            ["BASE-URL", "X", 256, "in: https://www.example.com or a full .../api/content/v1"],
+            ["API-KEY", "X", 256, "in: an API key (expk_...) or OAuth2 token; spaces: anonymous"],
+            ["SITEACCESS", "X", 64, "in: sent as X-Siteaccess; spaces: the one the host chooses"],
+            ["TIMEOUT", "9", 4, "in: seconds to wait for the server; 0: 30"],
+            ["VERIFY", "X", 1, "in: N turns certificate verification off (test installations only)"],
+            ["CHARSET", "X", 8, "in: UTF-8 (default) or LATIN1 (ISO-8859-1, other characters become ?)"],
+            ["HANDLE", "9", 4, "out of EXPCOPEN: the client; keep it, pass the block to every call"],
+            ["RC", "9", 4, "out: the return code of the last call (also in RETURN-CODE)"],
+            ["HTTP-STATUS", "9", 3, "out: the HTTP status of the last answer, 0 when there was none"],
+            ["MESSAGE", "X", 256, "out: why the last call failed, spaces when it did not"],
+            ["SERVED-SCHEMA", "X", 16, "out: the schema hash the server answered with"],
+            ["CLIENT-SCHEMA", "X", 16, "out: the schema hash these records were generated from"],
+            ["CLIENT-VERSION", "X", 16, "out: the version of this client"],
+            ["TRANSPORT", "X", 8, "out: the transport of libexponentialcms (curl, mbedtls, plain)"]
+        ]
+    },
+    "fieldText": {
+        "copybook": "EXPFTXT",
+        "record": "EXP-FIELD-TEXT",
+        "prefix": "EXP-FTX",
+        "chunk": 1000
+    }
+}

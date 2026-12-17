@@ -1,0 +1,9 @@
+obj/
+bin/
+deps/
+libexpcobol.a
+tests/out/
+*.rpt
+*.tar.gz
+SHA256SUMS
+__pycache__/

@@ -1,0 +1,96 @@
+name: CI
+
+# Builds and tests only on GitHub-hosted runners: nothing runs on a server of ours. The contract in schema/ is valid
+# OpenAPI 3.1 and the committed copybooks and C tables are what scripts/generate.py makes of it; libexponentialcms is
+# built from its release tag; the COBOL test program and the example programs run against the mock of the API with
+# GnuCOBOL on Linux, macOS and Windows (MSYS2); the z/OS source set passes cobc -fsyntax-only -std=ibm. The release
+# workflow calls this one.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openapi-spec-validator==0.7.2
+      - run: python3 scripts/validate.py
+      - run: scripts/generate.sh
+      - name: The generated copybooks and C tables are current
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then git status --short | head -40; git diff | head -200; echo "::error::run scripts/generate.sh and commit the result"; exit 1; fi
+      - name: Fixed-format COBOL stays in columns 1-72
+        run: |
+          bad=$(awk 'length($0) > 72 { print FILENAME ":" FNR ": " length($0) " columns" }' copy/*.cpy examples/*.cbl tests/*.cbl zos/cobol/*.cbl zos/copy/*.cpy zos/ci-stubs/*.cpy)
+          if [ -n "$bad" ]; then echo "$bad"; echo "::error::a COBOL line is longer than 72 columns"; exit 1; fi
+          echo "PASS every COBOL line fits in 72 columns"
+
+  reuse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: fsfe/reuse-action@v5
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GnuCOBOL, libcurl and make
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gnucobol libcurl4-openssl-dev pkg-config make
+      - run: cobc --version | head -1
+      - name: libexponentialcms at its release tag
+        run: make deps
+      - name: The schema of libexponentialcms is the one of these records
+        run: |
+          c=$(sed -n 's/^#define EXP_SCHEMA_HASH "\(.*\)"$/\1/p' deps/exponentialcms-client-c/include/exponential/exp_api.h)
+          ours=$(python3 -c 'import json; print(json.load(open("schema/SOURCE.json"))["schemaHash"])')
+          echo "libexponentialcms $c, records $ours"
+          if [ "$c" != "$ours" ]; then echo "::warning::libexponentialcms was generated from schema $c, these records from $ours: the bridge reads the answers by the contract's names, but release libexponentialcms for $ours"; fi
+      - run: make
+      - run: make check
+      - run: make zos-syntax
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GnuCOBOL
+        run: brew install gnucobol
+      - run: cobc --version | head -1
+      - run: make deps
+      - run: make CURL_CFLAGS= CURL_LIBS=-lcurl
+      - run: make check CURL_CFLAGS= CURL_LIBS=-lcurl
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git make
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-gnucobol
+            mingw-w64-x86_64-curl
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-python
+      - run: cobc --version | head -1
+      - run: make deps
+      - run: make EXE=.exe
+      - run: make check EXE=.exe
