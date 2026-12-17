@@ -82,8 +82,13 @@ def main():
                 body.append(line[4:])
         whole = json.loads((ROOT / "tests" / "fixtures" / "content-long.json").read_text())["fields"]["body"]["text"].encode("utf-8").decode("latin-1")
         squeeze = lambda s: re.sub(r"\s+", "", s)
-        check(rc == 4 and squeeze("".join(body)) == squeeze(whole),
-              f"EXPREAD rc {rc}: the whole rich text through EXPCFTXT ({len(body)} lines)")
+        got, want = squeeze("".join(body)), squeeze(whole)
+        if got != want:
+            at = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+            print(f"report body {len(got)} bytes, text {len(want)} bytes, first difference at {at}:")
+            print(f"  report: {got[max(0, at - 40):at + 40]!r}")
+            print(f"  text:   {want[max(0, at - 40):at + 40]!r}")
+        check(rc == 4 and got == want, f"EXPREAD rc {rc}: the whole rich text through EXPCFTXT ({len(body)} lines)")
 
         report = OUT / "missing.rpt"
         rc = run("EXPREAD", dict(base, EXP_CONTENT_ID="999"), report)

@@ -74,11 +74,13 @@ bin/testexp$(EXE): tests/TESTEXP.cbl libexpcobol.a copy/*.cpy
 check: bin/testexp$(EXE) $(EXAMPLES)
 	$(PYTHON) tests/run.py
 
+# EXPZCONV is left out: it uses NATIONAL-OF and DISPLAY-OF, which Enterprise COBOL has and GnuCOBOL 3.1 does not.
 zos-syntax:
 	for f in zos/cobol/*.cbl; do \
+	    case $$f in */EXPZCONV.cbl) continue ;; esac; \
 	    $(COBC) -fsyntax-only -std=ibm -I copy -I zos/copy -I zos/ci-stubs $$f || exit 1; \
 	done
-	@echo "PASS the z/OS programs pass cobc -fsyntax-only -std=ibm"
+	@echo "PASS the z/OS programs pass cobc -fsyntax-only -std=ibm (EXPZCONV left out)"
 
 install: all
 	mkdir -p $(DESTDIR)$(PREFIX)/lib $(DESTDIR)$(PREFIX)/share/exponentialcms-cobol/copy $(DESTDIR)$(PREFIX)/bin

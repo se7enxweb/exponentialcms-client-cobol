@@ -4,8 +4,8 @@
 //* Compiles and links the z/OS programs of exponentialcms-client-cobol
 //* with Enterprise COBOL 6 (IGYWCL). Change the data set names:
 //*   &HLQ..EXPCOBOL.SOURCE  zos/cobol/*.cbl, one member each
-//*                          (EXPZHTTP EXPZRBDY EXPZJSON EXPZCFG
-//*                           EXPZREAD EXPZLIST)
+//*                          (EXPZHTTP EXPZRBDY EXPZCONV EXPZJSON
+//*                           EXPZCFG EXPZREAD EXPZLIST)
 //*   &HLQ..EXPCOBOL.COPY    copy/*.cpy and zos/copy/*.cpy (EXPCONT
 //*                          EXPPAGE ... EXPZHPRM EXPZJPRM), FB 80
 //*   &HLQ..EXPCOBOL.LOAD    the load library (PDSE)
@@ -27,6 +27,7 @@
 //*
 //HTTP     EXEC SUB,MEM=EXPZHTTP
 //RBDY     EXEC SUB,MEM=EXPZRBDY
+//CONV     EXEC SUB,MEM=EXPZCONV
 //JSON     EXEC SUB,MEM=EXPZJSON
 //CFG      EXEC SUB,MEM=EXPZCFG
 //READ     EXEC SUB,MEM=EXPZREAD
@@ -42,6 +43,7 @@
   INCLUDE OBJ(EXPZREAD)
   INCLUDE OBJ(EXPZHTTP)
   INCLUDE OBJ(EXPZRBDY)
+  INCLUDE OBJ(EXPZCONV)
   INCLUDE OBJ(EXPZJSON)
   INCLUDE OBJ(EXPZCFG)
   ENTRY EXPZREAD
@@ -49,6 +51,7 @@
   INCLUDE OBJ(EXPZLIST)
   INCLUDE OBJ(EXPZHTTP)
   INCLUDE OBJ(EXPZRBDY)
+  INCLUDE OBJ(EXPZCONV)
   INCLUDE OBJ(EXPZJSON)
   INCLUDE OBJ(EXPZCFG)
   ENTRY EXPZLIST

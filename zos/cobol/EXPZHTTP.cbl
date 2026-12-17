@@ -3,10 +3,8 @@
       * through the Client Web Enablement Toolkit (HWTHTTP), native:
       * no C library. CALL "EXPZHTTP" USING EXPZ-HTTP EXPZ-BODY
       * (copy EXPZHPRM). The answer arrives as UTF-8 through the body
-      * exit EXPZRBDY and is converted to EBCDIC (IBM-1047) here with
-      * NATIONAL-OF (CCSID 1208) and DISPLAY-OF (CCSID 1047), so the
-      * JSON parser and the program read EBCDIC; a character that 1047
-      * cannot hold becomes the substitute character X'3F'.
+      * exit EXPZRBDY and is converted to EBCDIC (IBM-1047) by EXPZCONV,
+      * so the JSON parser and the program read EBCDIC.
       *
       * TLS: with EXPZ-H-KEYRING set, System SSL uses that SAF key ring
       * (its CA certificates must sign the server's certificate);
@@ -43,9 +41,7 @@
        01  ZH-LEN                      PIC 9(9) BINARY.
        01  ZH-STEP                     PIC X(8).
        01  ZH-SHOW                     PIC Z(8)9.
-       01  ZH-CHARS                    PIC 9(9) BINARY.
-       01  ZH-EBCDIC                   PIC X(524288).
-       01  ZH-AGENT                    PIC X(48) VALUE
+       01  ZH-AGENT                    PIC X(60) VALUE
            "User-Agent: exponentialcms-client-cobol-zos/0.0.1".
        01  ZH-ACCEPT                   PIC X(24) VALUE
            "Accept: application/json".
@@ -255,9 +251,4 @@
            END-IF.
 
        TO-EBCDIC.
-           COMPUTE ZH-CHARS = FUNCTION LENGTH(FUNCTION NATIONAL-OF(
-               EXPZ-B-DATA(1:EXPZ-B-LEN), 1208))
-           MOVE FUNCTION DISPLAY-OF(FUNCTION NATIONAL-OF(
-               EXPZ-B-DATA(1:EXPZ-B-LEN), 1208), 1047) TO ZH-EBCDIC
-           MOVE ZH-EBCDIC(1:ZH-CHARS) TO EXPZ-B-DATA(1:ZH-CHARS)
-           MOVE ZH-CHARS TO EXPZ-B-LEN.
+           CALL "EXPZCONV" USING EXPZ-BODY.

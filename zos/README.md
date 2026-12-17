@@ -13,6 +13,7 @@ They are native: no C library, no Language Environment C runtime beyond what COB
 |---|---|
 | `EXPZHTTP` | one GET: connection, request, headers (Accept, User-Agent, Authorization, X-Siteaccess), the body through the exit, the conversion to EBCDIC |
 | `EXPZRBDY` | the response body exit: appends the answer to `EXPZ-BODY` (512 KB; a longer answer ends with return code 12) |
+| `EXPZCONV` | converts the answer from UTF-8 to EBCDIC 1047 in place (not in the CI syntax check: GnuCOBOL 3.1 lacks `NATIONAL-OF` and `DISPLAY-OF`) |
 | `EXPZJSON` | one step of reading the parsed answer: member, type, text, number, boolean, count, array element, object entry |
 | `EXPZCFG` | reads the settings from `DD SYSIN`, one `KEY=VALUE` per card |
 | `EXPZREAD` | content by id (`PARM='57'`) into `EXP-CONTENT`, report on `DD EXPRPT` |
@@ -25,7 +26,7 @@ The parameter copybooks `EXPZHPRM` and `EXPZJPRM` are in `zos/copy/`; the record
 1. Upload `zos/cobol/*.cbl` to a source PDS (one member each), `copy/*.cpy` and `zos/copy/*.cpy` to a copy PDS (FB
    80), as text: ASCII to EBCDIC IBM-1047. Do not upload `zos/ci-stubs/`: on z/OS the programs copy IBM's `HWTHICOB`
    and `HWTJICOB` from `SYS1.MACLIB`.
-2. `zos/jcl/COMPILE.jcl`: compiles the six members with IGYWC and binds `EXPZREAD` and `EXPZLIST` with
+2. `zos/jcl/COMPILE.jcl`: compiles the seven members with IGYWC and binds `EXPZREAD` and `EXPZLIST` with
    `SYS1.CSSLIB` (the callable service stubs) into a load library.
 3. `zos/jcl/RUNREAD.jcl` and `zos/jcl/RUNLIST.jcl`: the settings in `SYSIN`, the id in `PARM`, the report on
    `EXPRPT` (FB 132). Return codes as in the GnuCOBOL set: 0, 4 (a value was cut), 8 (HTTP 4xx), 12 (no answer,
@@ -54,13 +55,13 @@ API key like any other credential (a RACF-protected data set rather than inline 
 
 ## Code pages: EBCDIC 1047 and UTF-8
 
-The API speaks UTF-8. `EXPZHTTP` sets `HWTH-OPT-TRANSLATE-RESPBODY` to no translation, takes the answer as UTF-8 and
-converts it once with `FUNCTION DISPLAY-OF(FUNCTION NATIONAL-OF(body, 1208), 1047)`: CCSID 1208 is UTF-8, 1047 the
+The API speaks UTF-8. `EXPZHTTP` sets `HWTH-OPT-TRANSLATE-RESPBODY` to no translation, takes the answer as UTF-8, and
+`EXPZCONV` converts it once with `FUNCTION DISPLAY-OF(FUNCTION NATIONAL-OF(body, 1208), 1047)`: CCSID 1208 is UTF-8, 1047 the
 EBCDIC Latin-1 code page of z/OS UNIX and most COBOL shops. The JSON parser then reads EBCDIC, and the records hold
 EBCDIC. A character 1047 cannot hold (anything outside Latin-1) becomes the substitute character `X'3F'`.
 
 - Use another EBCDIC code page (273 German, 285 UK, 297 French, 1140 US with euro, 1141 German with euro) by changing
-  1047 in `TO-EBCDIC` of `EXPZHTTP`; compile with `CODEPAGE(...)` to match.
+  1047 in `EXPZCONV`; compile with `CODEPAGE(...)` to match.
 - Request URIs and headers are EBCDIC in the program; the toolkit translates them to ASCII.
 - Lengths in the records are bytes of EBCDIC, one byte per character, so nothing is cut inside a character.
 - A content name or text with characters outside the code page (Cyrillic, Greek, CJK) arrives with substitutes. Keep
