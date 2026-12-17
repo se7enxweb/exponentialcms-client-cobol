@@ -16,7 +16,8 @@ from urllib.parse import parse_qs, urlsplit
 
 FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures"
 BASE = "/api/content/v1"
-SCHEMA = "da5fb4df49c5"
+SCHEMA = "32822b8b68a6"
+ETAG = '"v1"'
 
 
 def fixture(name):
@@ -34,6 +35,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Exponential-Schema", SCHEMA)
+        if status == 200:
+            self.send_header("ETag", ETAG)
         for name, value in (headers or {}).items():
             self.send_header(name, value)
         self.end_headers()
@@ -50,21 +53,61 @@ class Handler(BaseHTTPRequestHandler):
             self.problem(400, "bad_request", "The mock did not get what the test sends", what)
         return condition
 
-    def do_GET(self):
+    def begin(self):
+        """The path below the API root and the query, or None when the request is not what every call sends."""
         url = urlsplit(self.path)
         path = url.path
         query = {k: v[0] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
         if not path.startswith(BASE):
-            return self.problem(404, "not_found", "Not found", path)
-        path = path[len(BASE):]
+            self.problem(404, "not_found", "Not found", path)
+            return None, None
         agent = self.headers.get("User-Agent", "")
         if not self.expect(agent.startswith("exponentialcms-client-cobol/"), f"User-Agent: {agent}"):
-            return
+            return None, None
         if not self.expect("application/json" in self.headers.get("Accept", ""), "Accept"):
+            return None, None
+        return path[len(BASE):], query
+
+    def do_POST(self):
+        path, query = self.begin()
+        if path is None:
+            return
+        body = self.rfile.read(int(self.headers.get("Content-Length", "0") or "0"))
+        if path == "/editorial/objects/57/drafts":
+            # a JSON body, as the program wrote it in EXP-REQ-BODY
+            if not self.expect(self.headers.get("Content-Type") == "application/json", "Content-Type"):
+                return
+            if not self.expect(json.loads(body or b"null") == {"fromVersion": 3, "language": "eng-GB"}, f"body {body!r}"):
+                return
+            return self.send(200, json.dumps({"objectId": 57, "version": 4, "status": "draft", "creatorId": 14,
+                                              "mine": True, "created": "2026-12-17T10:00:00+00:00",
+                                              "modified": "2026-12-17T10:00:00+00:00", "initialLanguage": "eng-GB",
+                                              "languages": ["eng-GB"]}).encode())
+        if path == "/editorial/objects/57/versions/4/publish":
+            if not self.expect(body == b"", f"no body, got {body!r}"):
+                return
+            return self.send(200, json.dumps({"objectId": 57, "version": 4, "status": "published",
+                                              "publishAt": None, "takeDownAt": None, "deferred": False}).encode())
+        return self.problem(404, "not_found", "Not found", path)
+
+    def do_GET(self):
+        path, query = self.begin()
+        if path is None:
             return
 
         if path == "/version":
+            if self.headers.get("If-None-Match") == ETAG:
+                self.send_response(304)
+                self.send_header("ETag", ETAG)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             return self.send(200, fixture("version.json"))
+        if path == "/access/check":
+            # a list, comma separated; this user may not
+            if not self.expect(query == {"functions": "content/read,content/edit"}, f"query {query}"):
+                return
+            return self.problem(403, "forbidden", "Forbidden", "Not allowed for this user")
         if path == "/content/57":
             if not self.expect(query == {"lang": "eng-GB"}, f"query {query}"):
                 return
@@ -76,7 +119,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/locations/59":
             return self.send(200, fixture("content.json"))
         if path == "/resolve":
-            if not self.expect(query.get("path") == "/about/company", f"query {query}"):
+            # the alias as urlAlias and as the deprecated path, for kernels before the 6.0.15 contract
+            if not self.expect(query == {"urlAlias": "/about/company", "path": "/about/company"}, f"query {query}"):
                 return
             return self.send(200, fixture("content.json"))
         if path == "/classes/article":

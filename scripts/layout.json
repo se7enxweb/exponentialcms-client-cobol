@@ -1,12 +1,13 @@
 {
-    "_about": "What scripts/generate.py makes of the contract: which answers become COBOL records, the copybook and data names, the PIC X lengths and the OCCURS limits. Every property of a schema becomes a field; a property not named here takes the default length of its type. Change this file, then run scripts/generate.sh.",
+    "_about": "What scripts/generate.py makes of the contract: which answers become COBOL records, the copybook and data names, the PIC X lengths and the OCCURS limits. Every property of a schema becomes a field; a property not named here takes the default length of its type, and a value the record cannot hold field by field (a free object, a union) is kept as compact JSON text (defaults.json bytes). Every operation of the contract gets an entry point: the names in operations, or EXPX and four characters of the operation id's hash when it is not named here. An answer schema not named in records gets a record of its own the same way (EXQ and five characters). Change this file, then run scripts/generate.sh.",
     "defaults": {
         "string": 255,
         "dateTime": 25,
         "integerDigits": 11,
         "numberDigits": 11,
         "numberScale": 6,
-        "listOccurs": 8
+        "listOccurs": 8,
+        "json": 512
     },
     "lengths": {
         "remoteId": 64,
@@ -35,7 +36,25 @@
         "siteaccess": 64,
         "schemaHash": 16,
         "hash": 16,
-        "version": 16
+        "version": 16,
+        "status": 32,
+        "code": 32,
+        "token": 255,
+        "comment": 512,
+        "text": 512,
+        "field": 64,
+        "mimeType": 64,
+        "fileName": 255,
+        "uploadUrl": 1024,
+        "uploadId": 64,
+        "attribute": 64,
+        "module": 64,
+        "function": 64,
+        "access": 16,
+        "role": 32,
+        "type": 64,
+        "userName": 128,
+        "formToken": 128
     },
     "occurs": {
         "languages": 8,
@@ -53,25 +72,278 @@
             "schema": "Content",
             "record": "EXP-CONTENT",
             "prefix": "EXP-CON",
-            "prefixes": {"location": "EXP-CON-LOC"},
-            "fieldTable": {"occurs": 32, "text": 512}
+            "prefixes": {
+                "location": "EXP-CON-LOC"
+            },
+            "fieldTable": {
+                "occurs": 32,
+                "text": 512
+            }
         },
         {
             "copybook": "EXPPAGE",
             "schema": "ContentPage",
             "record": "EXP-PAGE",
             "prefix": "EXP-PAG",
-            "occurs": {"items": 20},
-            "prefixes": {"items": "EXP-ITM", "location": "EXP-ITM-LOC", "links": "EXP-PAG-LNK"},
-            "fieldTable": {"occurs": 16, "text": 256}
+            "occurs": {
+                "items": 20
+            },
+            "prefixes": {
+                "items": "EXP-ITM",
+                "location": "EXP-ITM-LOC",
+                "links": "EXP-PAG-LNK"
+            },
+            "fieldTable": {
+                "occurs": 16,
+                "text": 256
+            }
         },
         {
             "copybook": "EXPCLAS",
             "schema": "ContentClass",
             "record": "EXP-CLASS",
             "prefix": "EXP-CLS",
-            "occurs": {"fields": 64, "options": 16},
-            "prefixes": {"fields": "EXP-CLF", "options": "EXP-CLO"}
+            "occurs": {
+                "fields": 64,
+                "options": 16
+            },
+            "prefixes": {
+                "fields": "EXP-CLF",
+                "options": "EXP-CLO"
+            }
+        },
+        {
+            "copybook": "EXPCLSL",
+            "schema": "ContentClassList",
+            "record": "EXP-CLASS-LIST",
+            "prefix": "EXP-CLL",
+            "occurs": {
+                "items": 32,
+                "fields": 8,
+                "options": 4
+            },
+            "prefixes": {
+                "items": "EXP-CLI",
+                "fields": "EXP-CLIF",
+                "options": "EXP-CLIO"
+            }
+        },
+        {
+            "copybook": "EXPACAP",
+            "schema": "AccessCapabilities",
+            "record": "EXP-ACCESS-CAPS",
+            "prefix": "EXP-ACP",
+            "occurs": {
+                "nodes": 16
+            },
+            "prefixes": {
+                "nodes": "EXP-ACN"
+            }
+        },
+        {
+            "copybook": "EXPACHK",
+            "schema": "AccessChecks",
+            "record": "EXP-ACCESS-CHECKS",
+            "prefix": "EXP-ACK",
+            "occurs": {
+                "items": 16
+            },
+            "prefixes": {
+                "items": "EXP-ACI"
+            }
+        },
+        {
+            "copybook": "EXPEITM",
+            "schema": "EditorialInboxItem",
+            "record": "EXP-INBOX-ITEM",
+            "prefix": "EXP-EII"
+        },
+        {
+            "copybook": "EXPECAP",
+            "schema": "EditorialCapabilities",
+            "record": "EXP-EDIT-CAPS",
+            "prefix": "EXP-ECP"
+        },
+        {
+            "copybook": "EXPERES",
+            "schema": "EditorialContentResult",
+            "record": "EXP-EDIT-RESULT",
+            "prefix": "EXP-ERS"
+        },
+        {
+            "copybook": "EXPEINB",
+            "schema": "EditorialInbox",
+            "record": "EXP-INBOX",
+            "prefix": "EXP-EIB",
+            "occurs": {
+                "items": 20
+            },
+            "prefixes": {
+                "items": "EXP-EIBI"
+            }
+        },
+        {
+            "copybook": "EXPEMYD",
+            "schema": "EditorialMyDraftPage",
+            "record": "EXP-MY-DRAFTS",
+            "prefix": "EXP-EMD",
+            "occurs": {
+                "items": 20
+            },
+            "prefixes": {
+                "items": "EXP-EMDI"
+            }
+        },
+        {
+            "copybook": "EXPEDIF",
+            "schema": "EditorialDiff",
+            "record": "EXP-DIFF",
+            "prefix": "EXP-EDF",
+            "occurs": {
+                "fields": 32
+            },
+            "prefixes": {
+                "fields": "EXP-EDFF"
+            }
+        },
+        {
+            "copybook": "EXPEVER",
+            "schema": "EditorialVersion",
+            "record": "EXP-EDIT-VERSION",
+            "prefix": "EXP-EVR"
+        },
+        {
+            "copybook": "EXPEEDT",
+            "schema": "EditorialEditing",
+            "record": "EXP-EDITING",
+            "prefix": "EXP-EED",
+            "occurs": {
+                "items": 16
+            },
+            "prefixes": {
+                "items": "EXP-EEDI"
+            }
+        },
+        {
+            "copybook": "EXPELCK",
+            "schema": "EditorialLock",
+            "record": "EXP-LOCK",
+            "prefix": "EXP-ELK"
+        },
+        {
+            "copybook": "EXPESCH",
+            "schema": "EditorialSchedule",
+            "record": "EXP-SCHEDULE",
+            "prefix": "EXP-ESC",
+            "prefixes": {
+                "publish": "EXP-ESCP",
+                "takeDown": "EXP-ESCT"
+            }
+        },
+        {
+            "copybook": "EXPEVPG",
+            "schema": "EditorialVersionPage",
+            "record": "EXP-VERSION-PAGE",
+            "prefix": "EXP-EVP",
+            "occurs": {
+                "items": 20
+            },
+            "prefixes": {
+                "items": "EXP-EVPI"
+            }
+        },
+        {
+            "copybook": "EXPEFRM",
+            "schema": "EditorialForm",
+            "record": "EXP-FORM",
+            "prefix": "EXP-EFM",
+            "occurs": {
+                "fields": 32
+            },
+            "prefixes": {
+                "fields": "EXP-EFF",
+                "settings": "EXP-EFS",
+                "categories": "EXP-EFC",
+                "names": "EXP-EFCN",
+                "page": "EXP-EFP",
+                "blocks": "EXP-EFPB"
+            }
+        },
+        {
+            "copybook": "EXPEPRV",
+            "schema": "EditorialPreviewToken",
+            "record": "EXP-PREVIEW-TOKEN",
+            "prefix": "EXP-EPT"
+        },
+        {
+            "copybook": "EXPESRS",
+            "schema": "EditorialScheduleResult",
+            "record": "EXP-SCHEDULE-RESULT",
+            "prefix": "EXP-ESR"
+        },
+        {
+            "copybook": "EXPMALS",
+            "schema": "MediaAliases",
+            "record": "EXP-MEDIA-ALIASES",
+            "prefix": "EXP-MAL",
+            "occurs": {
+                "aliases": 32
+            },
+            "prefixes": {
+                "aliases": "EXP-MALA"
+            }
+        },
+        {
+            "copybook": "EXPMMET",
+            "schema": "MediaMetadata",
+            "record": "EXP-MEDIA-META",
+            "prefix": "EXP-MMD",
+            "occurs": {
+                "exif": 32
+            },
+            "prefixes": {
+                "exif": "EXP-MMDX"
+            }
+        },
+        {
+            "copybook": "EXPMIMG",
+            "schema": "MediaImage",
+            "record": "EXP-MEDIA-IMAGE",
+            "prefix": "EXP-MIM",
+            "occurs": {
+                "variations": 16
+            },
+            "prefixes": {
+                "original": "EXP-MIMO",
+                "variations": "EXP-MIMV",
+                "focalPoint": "EXP-MIMF",
+                "crop": "EXP-MIMC"
+            }
+        },
+        {
+            "copybook": "EXPMFPR",
+            "schema": "MediaFocalPointResult",
+            "record": "EXP-FOCAL-RESULT",
+            "prefix": "EXP-MFR"
+        },
+        {
+            "copybook": "EXPMUPS",
+            "schema": "MediaUploadSigned",
+            "record": "EXP-UPLOAD-SIGNED",
+            "prefix": "EXP-MUS"
+        },
+        {
+            "copybook": "EXPMUPL",
+            "schema": "MediaUpload",
+            "record": "EXP-UPLOAD",
+            "prefix": "EXP-MUP"
+        },
+        {
+            "copybook": "EXPDOC",
+            "schema": null,
+            "record": "EXP-DOCUMENT",
+            "prefix": "EXP-DOC",
+            "json": 32000
         }
     ],
     "request": {
@@ -88,7 +360,24 @@
             "order": 4,
             "class": 255,
             "q": 255,
-            "identifier": 64
+            "identifier": 64,
+            "urlAlias": 512,
+            "status": 32,
+            "role": 32,
+            "type": 64,
+            "language": 16,
+            "attribute": 64,
+            "uploadId": 64,
+            "functions": 512,
+            "aliases": 255,
+            "nodeIds": 255
+        },
+        "body": 8000,
+        "ifNoneMatch": 128,
+        "_mirror": "Parameters that carry the same value: when one of a pair is spaces, the other's value is sent for it.",
+        "mirror": {
+            "urlAlias": "path",
+            "path": "urlAlias"
         }
     },
     "operations": {
@@ -99,27 +388,161 @@
         "resolvePath": "EXPCRSLV",
         "listChildren": "EXPCLIST",
         "search": "EXPCSRCH",
-        "getClass": "EXPCCLAS"
+        "getClass": "EXPCCLAS",
+        "listClasses": "EXPCCLSL",
+        "getOpenApiDocument": "EXPCOAPI",
+        "accessCapabilities": "EXPCACAP",
+        "accessCheck": "EXPCACHK",
+        "editorialApprovalApprove": "EXPCAPPR",
+        "editorialApprovalComment": "EXPCACMT",
+        "editorialApprovalReject": "EXPCAREJ",
+        "editorialCapabilities": "EXPCECAP",
+        "editorialContentCreate": "EXPCECRE",
+        "editorialInbox": "EXPCEINB",
+        "editorialLocationRemove": "EXPCLREM",
+        "editorialLocationHide": "EXPCLHID",
+        "editorialLocationMove": "EXPCLMOV",
+        "editorialLocationReveal": "EXPCLREV",
+        "editorialMyDrafts": "EXPCMYDR",
+        "editorialDiff": "EXPCEDIF",
+        "editorialDraftsCreate": "EXPCDNEW",
+        "editorialEditing": "EXPCEEDT",
+        "editorialLocationAdd": "EXPCLADD",
+        "editorialLockAcquire": "EXPCLKAQ",
+        "editorialLockGet": "EXPCLKGT",
+        "editorialLockForceRelease": "EXPCLKFR",
+        "editorialLockRelease": "EXPCLKRL",
+        "editorialSchedule": "EXPCSCHG",
+        "editorialTranslationAdd": "EXPCTADD",
+        "editorialTranslationRemove": "EXPCTREM",
+        "editorialVersions": "EXPCVLST",
+        "editorialVersion": "EXPCVGET",
+        "editorialDraftsDiscard": "EXPCDDIS",
+        "editorialDraftsForm": "EXPCDFRM",
+        "editorialPreviewToken": "EXPCPRVT",
+        "editorialDraftsPublish": "EXPCDPUB",
+        "editorialScheduleSet": "EXPCSCHS",
+        "mediaAliases": "EXPCMALS",
+        "mediaMetadata": "EXPCMMET",
+        "mediaImage": "EXPCMIMG",
+        "mediaFocalPointSet": "EXPCMFPS",
+        "mediaUploadSign": "EXPCMUPS",
+        "mediaUploadStatus": "EXPCMUPG",
+        "mediaUploadCommit": "EXPCMUPC"
     },
     "control": {
         "copybook": "EXPCTL",
         "record": "EXP-CONTROL",
         "prefix": "EXP-CTL",
         "fields": [
-            ["BASE-URL", "X", 256, "in: https://www.example.com or a full .../api/content/v1"],
-            ["API-KEY", "X", 256, "in: an API key (expk_...) or OAuth2 token; spaces: anonymous"],
-            ["SITEACCESS", "X", 64, "in: sent as X-Siteaccess; spaces: the one the host chooses"],
-            ["TIMEOUT", "9", 4, "in: seconds to wait for the server; 0: 30"],
-            ["VERIFY", "X", 1, "in: N turns certificate verification off (test installations only)"],
-            ["CHARSET", "X", 8, "in: UTF-8 (default) or LATIN1 (ISO-8859-1, other characters become ?)"],
-            ["HANDLE", "9", 4, "out of EXPCOPEN: the client; keep it, pass the block to every call"],
-            ["RC", "9", 4, "out: the return code of the last call (also in RETURN-CODE)"],
-            ["HTTP-STATUS", "9", 3, "out: the HTTP status of the last answer, 0 when there was none"],
-            ["MESSAGE", "X", 256, "out: why the last call failed, spaces when it did not"],
-            ["SERVED-SCHEMA", "X", 16, "out: the schema hash the server answered with"],
-            ["CLIENT-SCHEMA", "X", 16, "out: the schema hash these records were generated from"],
-            ["CLIENT-VERSION", "X", 16, "out: the version of this client"],
-            ["TRANSPORT", "X", 8, "out: the transport of libexponentialcms (curl, mbedtls, plain)"]
+            [
+                "BASE-URL",
+                "X",
+                256,
+                "in: https://www.example.com or a full .../api/content/v1"
+            ],
+            [
+                "API-KEY",
+                "X",
+                256,
+                "in: an API key (expk_...) or OAuth2 token; spaces: anonymous"
+            ],
+            [
+                "SITEACCESS",
+                "X",
+                64,
+                "in: sent as X-Siteaccess; spaces: the one the host chooses"
+            ],
+            [
+                "TIMEOUT",
+                "9",
+                4,
+                "in: seconds to wait for the server; 0: 30"
+            ],
+            [
+                "VERIFY",
+                "X",
+                1,
+                "in: N turns certificate verification off (test installations only)"
+            ],
+            [
+                "CHARSET",
+                "X",
+                8,
+                "in: UTF-8 (default) or LATIN1 (ISO-8859-1, other characters become ?)"
+            ],
+            [
+                "HANDLE",
+                "9",
+                4,
+                "out of EXPCOPEN: the client; keep it, pass the block to every call"
+            ],
+            [
+                "RC",
+                "9",
+                4,
+                "out: the return code of the last call (also in RETURN-CODE)"
+            ],
+            [
+                "HTTP-STATUS",
+                "9",
+                3,
+                "out: the HTTP status of the last answer, 0 when there was none"
+            ],
+            [
+                "MESSAGE",
+                "X",
+                256,
+                "out: why the last call failed, spaces when it did not"
+            ],
+            [
+                "SERVED-SCHEMA",
+                "X",
+                16,
+                "out: the schema hash the server answered with"
+            ],
+            [
+                "CLIENT-SCHEMA",
+                "X",
+                16,
+                "out: the schema hash these records were generated from"
+            ],
+            [
+                "CLIENT-VERSION",
+                "X",
+                16,
+                "out: the version of this client"
+            ],
+            [
+                "TRANSPORT",
+                "X",
+                8,
+                "out: the transport of libexponentialcms (curl, mbedtls, plain)"
+            ],
+            [
+                "ETAG",
+                "X",
+                128,
+                "out: the ETag of the last answer; move it to EXP-REQ-IF-NONE-MATCH to ask only for a change"
+            ],
+            [
+                "PROBLEM-CODE",
+                "X",
+                32,
+                "out: the code of the problem of a refused call (not_found, forbidden ...), else spaces"
+            ],
+            [
+                "PROBLEM-TYPE",
+                "X",
+                255,
+                "out: the type URI of that problem, else spaces"
+            ],
+            [
+                "REQUEST-ID",
+                "X",
+                64,
+                "out: the requestId of that problem, else spaces"
+            ]
         ]
     },
     "fieldText": {

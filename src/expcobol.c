@@ -9,6 +9,8 @@
  *  - A number is PIC S9(n)V9(m) SIGN LEADING SEPARATE, rounded to m decimals.
  *  - A boolean is Y or N, a space when absent; a null integer, number or group sets its -IND to Y.
  *  - A list keeps the first OCCURS values; -CNT says how many; a longer list is counted.
+ *  - A value the record cannot hold field by field (a free object, a union, a list of lists) is compact JSON text,
+ *    cut like a string.
  *  - A content's "fields" object becomes the field table: NAME, KIND (string, number, boolean, null, object,
  *    array), TEXT, LEN (the length of the whole text) and CUT (Y when TEXT holds only its beginning). The text of a
  *    field is: a string as it is; a number as written; true or false; for an object its "text" (rich text: the
@@ -301,6 +303,9 @@ static void init_value(const ExpCobItem *it, unsigned char *dst)
     case 'O':
         init_items(it->sub, it->nsub, dst);
         break;
+    case 'J':
+        put_spaces(dst, it->size);
+        break;
     case 'F':
         put_spaces(dst, 64 + 8);
         put_digits(dst + 72, 9, 0);
@@ -361,6 +366,13 @@ static void fill_value(Fill *f, const ExpCobItem *it, unsigned char *dst, const 
         if (v->type == EXP_JSON_OBJECT)
             fill_items(f, it->sub, it->nsub, dst, v);
         break;
+    case 'J': {
+        Buf b = {NULL, 0, 0, 0};
+        json_compact(&b, v);
+        f->cut += put_string(dst, it->size, b.data ? b.data : "", f->latin1, NULL);
+        free(b.data);
+        break;
+    }
     }
 }
 
@@ -398,7 +410,7 @@ static void fill_items(Fill *f, const ExpCobItem *items, int n, unsigned char *b
     int i;
     for (i = 0; i < n; i++) {
         const ExpCobItem *it = &items[i];
-        const ExpJson *v = exp_json_get(object, it->json);
+        const ExpJson *v = it->json != NULL ? exp_json_get(object, it->json) : object;
         if (it->kind == 'F') {
             fill_fields(f, it, base, v);
         } else if (it->occurs) {
@@ -545,6 +557,20 @@ int expcob_end(ExpCobCall *call, void *answer, const ExpJson *raw, int keep)
     put_digits(ctl + EXPCOB_CTL_HTTP_STATUS, EXPCOB_CTL_HTTP_STATUS_SIZE, (unsigned long long)(status > 0 ? status : 0));
     put_string(ctl + EXPCOB_CTL_SERVED_SCHEMA, EXPCOB_CTL_SERVED_SCHEMA_SIZE,
                exp_client_served_schema(call->client), 0, NULL);
+    put_string(ctl + EXPCOB_CTL_ETAG, EXPCOB_CTL_ETAG_SIZE, exp_client_etag(call->client), 0, NULL);
+    {
+        const ExpProblem *problem = exp_client_problem(call->client);
+        put_string(ctl + EXPCOB_CTL_PROBLEM_CODE, EXPCOB_CTL_PROBLEM_CODE_SIZE, problem ? problem->code : NULL, 0, NULL);
+        put_string(ctl + EXPCOB_CTL_PROBLEM_TYPE, EXPCOB_CTL_PROBLEM_TYPE_SIZE, problem ? problem->type : NULL, 0, NULL);
+        put_string(ctl + EXPCOB_CTL_REQUEST_ID, EXPCOB_CTL_REQUEST_ID_SIZE, problem ? problem->request_id : NULL, 0,
+                   NULL);
+    }
+    if (answer == NULL && exp_client_not_modified(call->client)) {
+        set_message(ctl, "not modified: EXP-REQ-IF-NONE-MATCH is the current ETag");
+        call->rc = EXPCOB_RC_NOT_MODIFIED;
+        set_rc(ctl, call->rc);
+        return call->rc;
+    }
     if (answer == NULL) {
         set_message(ctl, exp_client_error(call->client));
         call->rc = status >= 400 && status < 500 ? EXPCOB_RC_REFUSED : EXPCOB_RC_FAILED;
@@ -582,6 +608,78 @@ const char *expcob_req_string(ExpCobCall *call, const unsigned char *field, long
     if (s != NULL)
         call->strings[call->nstrings++] = s;
     return s;
+}
+
+const char *expcob_req_string_or(ExpCobCall *call, const unsigned char *field, long size, const unsigned char *other,
+                                 long other_size)
+{
+    const char *s = expcob_req_string(call, field, size);
+    return s != NULL ? s : expcob_req_string(call, other, other_size);
+}
+
+int expcob_req_bool(const unsigned char *field)
+{
+    return field[0] == 'Y' || field[0] == 'y' ? 1 : field[0] == 'N' || field[0] == 'n' ? 0 : -1;
+}
+
+/* The values of a comma separated field in a new block (kept with the call's strings): their count in *count. */
+static char **split_list(ExpCobCall *call, const unsigned char *field, long size, long *count)
+{
+    char *text, *p, *start, *end, **list;
+    long n = 1, i = 0;
+    *count = 0;
+    if (call->nstrings + 2 > EXPCOB_MAX_STRINGS)
+        return NULL;
+    text = field_text(field, size);
+    if (text == NULL)
+        return NULL;
+    call->strings[call->nstrings++] = text;
+    for (p = text; *p; p++)
+        if (*p == ',')
+            n++;
+    list = (char **)malloc((size_t)n * sizeof(char *));
+    if (list == NULL)
+        return NULL;
+    call->strings[call->nstrings++] = (char *)list;
+    for (start = text;; start = p + 1) {
+        p = strchr(start, ',');
+        if (p != NULL)
+            *p = '\0';
+        while (*start == ' ')
+            start++;
+        end = start + strlen(start);
+        while (end > start && end[-1] == ' ')
+            *--end = '\0';
+        if (*start != '\0')
+            list[i++] = start;
+        if (p == NULL)
+            break;
+    }
+    *count = i;
+    return list;
+}
+
+const char *const *expcob_req_list(ExpCobCall *call, const unsigned char *field, long size, long *count)
+{
+    return (const char *const *)split_list(call, field, size, count);
+}
+
+const long *expcob_req_longs(ExpCobCall *call, const unsigned char *field, long size, long *count)
+{
+    char **list = split_list(call, field, size, count);
+    long *values, i;
+    if (list == NULL || *count == 0)
+        return NULL;
+    values = (long *)malloc((size_t)*count * sizeof(long));
+    if (values == NULL || call->nstrings == EXPCOB_MAX_STRINGS) {
+        free(values);
+        *count = 0;
+        return NULL;
+    }
+    call->strings[call->nstrings++] = (char *)values;
+    for (i = 0; i < *count; i++)
+        values[i] = strtol(list[i], NULL, 10);
+    return values;
 }
 
 long expcob_req_long(const unsigned char *field, int required)

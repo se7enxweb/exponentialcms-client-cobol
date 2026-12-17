@@ -12,8 +12,8 @@
 # SPDX-FileCopyrightText: 2026 7x (se7enx.com), Exponential Foundation and 7x
 # SPDX-License-Identifier: MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later
 
-VERSION = 0.0.1
-C_TAG = v0.0.1
+VERSION = 0.0.2
+C_TAG = v0.0.2
 C_REPO = https://github.com/se7enxweb/exponentialcms-client-c
 CDIR = deps/exponentialcms-client-c
 

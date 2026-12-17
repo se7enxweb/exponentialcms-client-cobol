@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.0.2
+
+- Updated: The client is generated from the kernel's core contract `share/api/exponential-core.openapi.json` (schema
+  `32822b8b68a6`, published by se7enxweb/exponential since `d867300022`, before `da5fb4df49c5`), the read API with
+  the editorial, media and access feature sets. The scripts take `CONTRACT=core|extended` (default core).
+- Added: The operations of the editorial, media and access feature sets: drafts, versions, diff, locks, locations,
+  translations, approval, scheduling, preview tokens, uploads, image aliases and focal points, access checks.
+- Updated: `GET /resolve` takes `urlAlias`; `path` is deprecated and still accepted.
+- Updated: `Content` is one object schema instead of an `allOf`, every cacheable GET takes `If-None-Match`, and
+  eztags fields carry `<field>_tags`.
+- Added: An entry point for every operation of the contract, GET, POST and DELETE alike (`EXPCDNEW`, `EXPCDPUB`,
+  `EXPCLKAQ`, `EXPCMUPS`, `EXPCACHK` and the rest; `src/expcobol_gen.c` lists them), with a record for every answer
+  (`EXPEVER`, `EXPESRS`, `EXPACHK`, ... and `EXPDOC` for `/openapi.json` as JSON text). An operation or answer that
+  `scripts/layout.json` does not name gets a stable generated name.
+- Added: `EXP-REQ-BODY`, the JSON body of a POST, PUT, PATCH or DELETE; list parameters (`EXP-REQ-FUNCTIONS`,
+  `-NODE-IDS`, `-ALIASES`) as values separated by commas, sent comma separated; booleans as Y or N.
+- Added: `EXP-REQ-IF-NONE-MATCH` and `EXP-CTL-ETAG`: an answer that has not changed (HTTP 304) ends with the new
+  return code 2, not modified.
+- Added: `EXP-CTL-PROBLEM-CODE`, `-PROBLEM-TYPE` and `-REQUEST-ID`: the problem of a refused call (return code 8).
+- Updated: `EXPCRSLV` sends the URL alias as `urlAlias` and as the deprecated `path` (whichever of
+  `EXP-REQ-URL-ALIAS` and `EXP-REQ-PATH` is given): kernels before the 6.0.15 contract know only `path`.
+- Updated: A value a record cannot hold field by field (a free object, a union, a list of lists) is compact JSON
+  text instead of a generation failure; a data name longer than 30 characters is shortened and numbered.
+- Updated: libexponentialcms 0.0.2 (`make deps` clones its tag v0.0.2), which sends every method with a JSON body
+  and If-None-Match and decodes problems. The control block and the request grew: compile every program that copies
+  them again.
+- Added: Tests: a POST with a JSON body, a POST without one, If-None-Match and return code 2, a 403 problem with its
+  code, `/resolve` with `urlAlias` and `path`.
+
 ## 0.0.1
 
 - Added: The COBOL connector of the content REST API `/api/content/v1`. Fixed-length record layouts generated from

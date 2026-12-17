@@ -15,7 +15,7 @@ Two source sets:
 
 | | GnuCOBOL 3.x (Linux, the BSDs, macOS, Windows) | IBM z/OS, Enterprise COBOL |
 |---|---|---|
-| HTTP, TLS, JSON | [libexponentialcms](https://github.com/se7enxweb/exponentialcms-client-c) 0.0.1 (libcurl), through the C bridge `src/expcobol.c` | the z/OS Client Web Enablement Toolkit (HWTHTTP, HWTJSON), no C library |
+| HTTP, TLS, JSON | [libexponentialcms](https://github.com/se7enxweb/exponentialcms-client-c) 0.0.2 (libcurl), through the C bridge `src/expcobol.c` | the z/OS Client Web Enablement Toolkit (HWTHTTP, HWTJSON), no C library |
 | Records | `copy/*.cpy` | the same `copy/*.cpy` |
 | Programs | `examples/EXPLIST`, `EXPREAD`, `EXPSRCH` | `zos/cobol/EXPZLIST`, `EXPZREAD`, with JCL in `zos/jcl/` |
 | Tested | built and tested in CI on Linux, macOS and Windows (MSYS2) against a mock of the API | **not tested on a mainframe**: CI checks it with `cobc -fsyntax-only -std=ibm` only ([zos/README.md](zos/README.md)) |
@@ -28,8 +28,8 @@ and IBM i (ILE COBOL): [docs/other-platforms.md](docs/other-platforms.md) (notes
 
 - GnuCOBOL 3.1 or later (`cobc`), a C compiler, GNU make, libcurl with its headers, pkg-config, git
 - Python 3 for the tests (the mock server) and for `scripts/generate.sh`
-- libexponentialcms: `make deps` clones its release tag v0.0.1 into `deps/`, and the build compiles it in with the
-  User-Agent `exponentialcms-client-cobol/0.0.1`
+- libexponentialcms: `make deps` clones its release tag v0.0.2 into `deps/`, and the build compiles it in with the
+  User-Agent `exponentialcms-client-cobol/0.0.2`
 
 ## Install
 
@@ -78,7 +78,8 @@ EXP_QUERY="annual report" EXP_LIMIT=10 DD_EXPRPT=hits.rpt bin/EXPSRCH
 
 Each program writes its report to the file `DD_EXPRPT` names (GnuCOBOL maps the `ASSIGN TO "EXPRPT"` name like a DD
 statement) and ends with a return code a scheduler can test: 0 done, 4 done but a value was cut to its field, 8 the
-server refused (404, 401, 403, 400), 12 no answer (network, TLS, HTTP 5xx), 16 wrong input.
+server refused (404, 401, 403, 400), 12 no answer (network, TLS, HTTP 5xx), 16 wrong input. A call with
+`EXP-REQ-IF-NONE-MATCH` ends with 2 when the answer has not changed (HTTP 304).
 
 In a program:
 
@@ -104,7 +105,9 @@ In a program:
 ## Calls
 
 Every call takes the control block `EXP-CONTROL` (`COPY EXPCTL`) BY REFERENCE, returns its return code in
-`RETURN-CODE` and in `EXP-CTL-RC`, and sets `EXP-CTL-HTTP-STATUS`, `EXP-CTL-MESSAGE` and `EXP-CTL-SERVED-SCHEMA`.
+`RETURN-CODE` and in `EXP-CTL-RC`, and sets `EXP-CTL-HTTP-STATUS`, `EXP-CTL-MESSAGE`, `EXP-CTL-SERVED-SCHEMA` and
+`EXP-CTL-ETAG`; a refused call (8) also sets `EXP-CTL-PROBLEM-CODE` (`not_found`, `forbidden` ...),
+`-PROBLEM-TYPE` and `-REQUEST-ID` from the problem the server answered with.
 
 | CALL | USING | Operation |
 |---|---|---|
@@ -113,15 +116,21 @@ Every call takes the control block `EXP-CONTROL` (`COPY EXPCTL`) BY REFERENCE, r
 | `EXPCGETC` | control, request, `EXP-CONTENT` | `GET /content/{contentId}` (`EXP-REQ-CONTENT-ID`, `-LANG`, `-IMAGE-ALIASES`) |
 | `EXPCGETR` | control, request, `EXP-CONTENT` | `GET /content/remote/{remoteId}` |
 | `EXPCGETL` | control, request, `EXP-CONTENT` | `GET /locations/{locationId}` |
-| `EXPCRSLV` | control, request, `EXP-CONTENT` | `GET /resolve` (`EXP-REQ-PATH`, a URL alias) |
+| `EXPCRSLV` | control, request, `EXP-CONTENT` | `GET /resolve` (`EXP-REQ-URL-ALIAS` or `EXP-REQ-PATH`, a URL alias: the one given is sent as both, for kernels before the 6.0.15 contract) |
 | `EXPCLIST` | control, request, `EXP-PAGE` | `GET /locations/{locationId}/children` (limit, offset, cursor, sort, order, class, depth) |
 | `EXPCSRCH` | control, request, `EXP-PAGE` | `GET /search` (`EXP-REQ-Q`, class, parent location, limit, offset, cursor) |
 | `EXPCCLAS` | control, request, `EXP-CLASS` | `GET /classes/{identifier}` |
+| `EXPCCLSL`, `EXPCOAPI` | control, request, `EXP-CLASS-LIST`, `EXP-DOCUMENT` | `GET /classes`, `GET /openapi.json` (as JSON text) |
+| `EXPCDNEW`, `EXPCDPUB`, `EXPCDDIS`, `EXPCDFRM` ... | control, request, the record of the answer | the editorial, media and access operations: every operation of the contract has an entry point; `src/expcobol_gen.c` lists them all with their method, path and record |
 | `EXPCFTXT` | control BY REFERENCE, item number BY VALUE (`PIC S9(9) COMP-5`), `EXP-FIELD-TEXT` | the whole text of one field in chunks of 1000 bytes: item 0 is the last content read, 1 to 20 the items of the last page |
 | `EXPCCLOS` | control | closes the client |
 
 The request `EXP-REQUEST` (`COPY EXPREQ`) holds every path and query parameter of the contract: fill what the call
-takes and leave the rest at spaces or zero, which mean "not given". A list call asks for at most as many items as
+takes and leave the rest at spaces or zero, which mean "not given". A list parameter (`EXP-REQ-FUNCTIONS`,
+`-NODE-IDS`, `-ALIASES`) is its values separated by commas. `EXP-REQ-BODY` is the JSON body of a POST, PUT, PATCH or
+DELETE (`'{"fromVersion":3}'`), spaces for none. `EXP-REQ-IF-NONE-MATCH` is sent as If-None-Match: move
+`EXP-CTL-ETAG` of an earlier answer to it, and a call whose answer has not changed ends with return code 2 (not
+modified, HTTP 304) without filling the record. A list call asks for at most as many items as
 `EXP-PAGE` holds (20): an `EXP-REQ-LIMIT` of 0 or above 20 becomes 20. For the next page, move `EXP-PAG-NEXT-CURSOR`
 to `EXP-REQ-CURSOR` and call again until it is spaces.
 
@@ -139,6 +148,7 @@ and the same copybooks compile with GnuCOBOL, Enterprise COBOL and Micro Focus.
 | null integer, number or object | the indicator `-IND` (`Y` when null or absent) with the condition `-NULL` |
 | list | `-CNT PIC 9(4)` and `OCCURS n` (languages 8, page items 20, class fields 64) |
 | object | a group |
+| a free object, a union, a list of lists | compact JSON text, `PIC X(512)` (cut like a string) |
 | the fields of a content | the field table `-FLD`: `NAME`, `KIND` (string, number, boolean, null, object, array), `LEN`, `CUT` and `TEXT` (512 bytes and 32 fields in `EXP-CONTENT`; 256 bytes and 16 fields per page item) |
 
 What does not fit, the same for every record:
@@ -163,12 +173,13 @@ What does not fit, the same for every record:
 To change a length or an `OCCURS`, edit `scripts/layout.json` and run `scripts/generate.sh`: the copybook and the C
 table change together. Compile every program that copies the record again; `CALL "EXPCLAYO" USING name BY VALUE
 length` returns 16 when a program and the bridge disagree on the length of a record (the test program checks all
-seven).
+ten it uses).
 
 ## Tests
 
 `make check` starts `tests/mock_server.py`, runs the COBOL test program `tests/TESTEXP.cbl` (record layouts, every
-call, the return codes 0, 4, 8, 12 and 16, the truncation rules, `EXPCFTXT`, paging by cursor, LATIN1) and then the
+call, a POST with a JSON body and one without, If-None-Match and return code 2, a 403 problem, the return codes 0,
+4, 8, 12 and 16, the truncation rules, `EXPCFTXT`, paging by cursor, LATIN1) and then the
 three example programs as batch steps, and checks their return codes and reports. CI runs it with GnuCOBOL on Linux,
 macOS and Windows.
 
@@ -288,7 +299,7 @@ The same contract, generated for other platforms. The contract itself is describ
 
 ## Versions
 
-The first version is 0.0.1 (`VERSION`). A version is a tag `v<version>` on `main` with a GitHub release that carries
+The first version was 0.0.1; the current one is in `VERSION`. A version is a tag `v<version>` on `main` with a GitHub release that carries
 the source archive and `SHA256SUMS`; a published version is never changed or replaced.
 
 ## Licensing
