@@ -51,10 +51,10 @@ brew install gnucobol
 make deps && make CURL_CFLAGS= CURL_LIBS=-lcurl && make check CURL_CFLAGS= CURL_LIBS=-lcurl
 ```
 
-Windows (MSYS2, MINGW64 shell):
+Windows (MSYS2, UCRT64 shell):
 
 ```sh
-pacman -S git make mingw-w64-x86_64-gcc mingw-w64-x86_64-gnucobol mingw-w64-x86_64-curl mingw-w64-x86_64-pkgconf mingw-w64-x86_64-python
+pacman -S git make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gnucobol mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-python
 make deps && make EXE=.exe && make check EXE=.exe
 ```
 

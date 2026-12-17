@@ -4,7 +4,7 @@
       *
       * Input (environment):  EXP_URL, EXP_API_KEY, EXP_SITEACCESS,
       *                       EXP_QUERY     the words to search for
-      *                       EXP_PARENT    optional: below this location
+      *                       EXP_PARENT    optional: below a location
       *                       EXP_CLASS     optional: article,folder
       *                       EXP_LIMIT     optional: 1 to 20
       * Output: the report on DD EXPRPT (GnuCOBOL: DD_EXPRPT=file).

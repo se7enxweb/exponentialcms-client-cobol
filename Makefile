@@ -50,9 +50,13 @@ obj/exp_%.o: $(CDIR)/src/exp_%.c
 	@mkdir -p obj
 	$(CC) $(CFLAGS) $(WARNFLAGS) $(C_CFLAGS) -c $< -o $@
 
-obj/expcobol%.o: src/expcobol%.c src/expcobol.h src/expcobol_gen.h
+obj/expcobol.o: src/expcobol.c src/expcobol.h src/expcobol_gen.h
 	@mkdir -p obj
-	$(CC) $(CFLAGS) $(WARNFLAGS) -Isrc $(C_CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) $(WARNFLAGS) -Isrc $(C_CFLAGS) -c src/expcobol.c -o $@
+
+obj/expcobol_gen.o: src/expcobol_gen.c src/expcobol.h src/expcobol_gen.h
+	@mkdir -p obj
+	$(CC) $(CFLAGS) $(WARNFLAGS) -Isrc $(C_CFLAGS) -c src/expcobol_gen.c -o $@
 
 libexpcobol.a: $(C_OBJS) $(BRIDGE_OBJS)
 	rm -f $@
