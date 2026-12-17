@@ -80,7 +80,7 @@ def main():
                 inside = line.split()[1] == "body"
             elif inside:
                 body.append(line[4:])
-        whole = json.loads((ROOT / "tests" / "fixtures" / "content-long.json").read_text())["fields"]["body"]["text"].encode("utf-8").decode("latin-1")
+        whole = json.loads((ROOT / "tests" / "fixtures" / "content-long.json").read_text(encoding="utf-8"))["fields"]["body"]["text"].encode("utf-8").decode("latin-1")
         squeeze = lambda s: re.sub(r"\s+", "", s)
         got, want = squeeze("".join(body)), squeeze(whole)
         if got != want:
