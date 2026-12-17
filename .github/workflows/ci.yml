@@ -90,6 +90,11 @@ jobs:
             mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-python
+      - name: cobc is a Windows program; it takes its configuration directory as a Windows path
+        run: |
+          ls /ucrt64/share/gnucobol/config | head -3
+          echo "COB_CONFIG_DIR=$(cygpath -m /ucrt64/share/gnucobol/config)" >> "$GITHUB_ENV"
+          echo "COB_COPY_DIR=$(cygpath -m /ucrt64/share/gnucobol/copy)" >> "$GITHUB_ENV"
       - run: cobc --version | head -1
       - run: make deps
       - run: make EXE=.exe

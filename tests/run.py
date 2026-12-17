@@ -64,14 +64,15 @@ def main():
 
         report = OUT / "list.rpt"
         rc = run("EXPLIST", dict(base, EXP_API_KEY="expk_test", EXP_LOCATION="2"), report)
-        text = report.read_text(encoding="utf-8") if report.exists() else ""
+        text = report.read_text(encoding="latin-1") if report.exists() else ""
         check(rc == 0 and re.search(r"TOTAL\s+4 ITEMS,\s+2 PAGES,\s+RC\s+0", text) is not None
               and re.search(r"^\s+57\s+59 article\s+2026-12-04T10:00:00\+00:00 Hello", text, re.M) is not None,
               f"EXPLIST rc {rc}, report {report.name}")
 
         report = OUT / "read.rpt"
         rc = run("EXPREAD", dict(base, EXP_CONTENT_ID="58"), report)
-        lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
+        # Bytes as they are: a line of 100 bytes may end inside a UTF-8 character that the next line completes.
+        lines = report.read_text(encoding="latin-1").splitlines() if report.exists() else []
         body = []
         inside = False
         for line in lines:
@@ -79,14 +80,14 @@ def main():
                 inside = line.split()[1] == "body"
             elif inside:
                 body.append(line[4:])
-        whole = json.loads((ROOT / "tests" / "fixtures" / "content-long.json").read_text())["fields"]["body"]["text"]
+        whole = json.loads((ROOT / "tests" / "fixtures" / "content-long.json").read_text())["fields"]["body"]["text"].encode("utf-8").decode("latin-1")
         squeeze = lambda s: re.sub(r"\s+", "", s)
         check(rc == 4 and squeeze("".join(body)) == squeeze(whole),
               f"EXPREAD rc {rc}: the whole rich text through EXPCFTXT ({len(body)} lines)")
 
         report = OUT / "missing.rpt"
         rc = run("EXPREAD", dict(base, EXP_CONTENT_ID="999"), report)
-        text = report.read_text(encoding="utf-8") if report.exists() else ""
+        text = report.read_text(encoding="latin-1") if report.exists() else ""
         check(rc == 8 and text.startswith("ERROR"), f"EXPREAD of a missing content: rc {rc}")
 
         rc = run("EXPREAD", {"EXP_URL": url})
@@ -94,7 +95,7 @@ def main():
 
         report = OUT / "search.rpt"
         rc = run("EXPSRCH", dict(base, EXP_QUERY="hello world", EXP_PARENT="2", EXP_LIMIT="5"), report)
-        text = report.read_text(encoding="utf-8") if report.exists() else ""
+        text = report.read_text(encoding="latin-1") if report.exists() else ""
         check(rc == 0 and re.search(r"SHOWN\s+2 OF\s+42", text) is not None and "Second" in text, f"EXPSRCH rc {rc}")
     finally:
         mock.terminate()

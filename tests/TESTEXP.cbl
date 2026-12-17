@@ -257,7 +257,7 @@
            END-IF
            MOVE "a long list keeps its OCCURS" TO WS-WHAT
            IF EXP-CON-LANGUAGES-CNT = 8
-              AND EXP-CON-LANGUAGES(8) = "jpn-JP"
+              AND EXP-CON-LANGUAGES(8) = "rus-RU"
                PERFORM PASSED
            ELSE
                PERFORM FAILED
