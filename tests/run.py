@@ -60,7 +60,8 @@ def main():
         url = f"http://127.0.0.1:{port_file.read_text().strip()}"
         base = {"EXP_URL": url}
 
-        check(run("testexp", base) == 0, "TESTEXP")
+        schema = json.loads((ROOT / "schema" / "SOURCE.json").read_text())["schemaHash"]
+        check(run("testexp", dict(base, EXP_TEST_SCHEMA=schema)) == 0, "TESTEXP")
 
         report = OUT / "list.rpt"
         rc = run("EXPLIST", dict(base, EXP_API_KEY="expk_test", EXP_LOCATION="2"), report)

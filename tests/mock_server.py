@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures"
 BASE = "/api/content/v1"
-SCHEMA = "32822b8b68a6"
+SCHEMA = json.loads((FIXTURES.parent.parent / "schema" / "SOURCE.json").read_text())["schemaHash"]
 ETAG = '"v1"'
 
 

@@ -30,6 +30,7 @@
        01 WS-CHUNKS            PIC 9(4).
        01 WS-SUM               PIC 9(9).
        01 WS-FIRST             PIC X(17).
+       01 WS-SCHEMA PIC X(64) VALUE SPACES.
        01 WS-IMAGE-URL.
            05 FILLER PIC X(30) VALUE "https://www.example.com/var/si".
            05 FILLER PIC X(27) VALUE "te/storage/images/hello.jpg".
@@ -39,6 +40,8 @@
        PROCEDURE DIVISION.
        MAIN-PARA.
            ACCEPT WS-URL FROM ENVIRONMENT "EXP_URL"
+      *    The schema hash of schema/SOURCE.json, from tests/run.py
+           ACCEPT WS-SCHEMA FROM ENVIRONMENT "EXP_TEST_SCHEMA"
            PERFORM TEST-LAYOUTS
            PERFORM TEST-NOT-OPEN
            PERFORM TEST-OPEN
@@ -148,7 +151,7 @@
                PERFORM FAILED
            END-IF
            MOVE "the client schema and version" TO WS-WHAT
-           IF EXP-CTL-CLIENT-SCHEMA = "32822b8b68a6"
+           IF EXP-CTL-CLIENT-SCHEMA = WS-SCHEMA
               AND EXP-CTL-CLIENT-VERSION = "0.0.2"
               AND EXP-CTL-TRANSPORT = "curl"
                PERFORM PASSED
@@ -170,7 +173,7 @@
               AND EXP-VER-CLASSES = 95
               AND EXP-VER-TRUNC = 0
               AND EXP-CTL-HTTP-STATUS = 200
-              AND EXP-CTL-SERVED-SCHEMA = "32822b8b68a6"
+              AND EXP-CTL-SERVED-SCHEMA = WS-SCHEMA
               AND EXP-CTL-ETAG = '"v1"'
                PERFORM PASSED
            ELSE
