@@ -1,6 +1,6 @@
 # exponentialcms-client-cobol - GnuCOBOL 3.x programs on libexponentialcms (GNU make; gmake on the BSDs).
 #
-#   make deps         clone libexponentialcms (se7enxweb/exponentialcms-client-c) at $(C_TAG) into $(CDIR)
+#   make deps         clone libexponentialcms (se7enxweb/exponentialcms-client-c) at $(C_REF) into $(CDIR)
 #   make              libexpcobol.a (libexponentialcms + the bridge) and the example programs in bin/
 #   make check        the test program and the examples against the mock server (Python 3)
 #   make zos-syntax   the z/OS source set through cobc -fsyntax-only -std=ibm (no mainframe needed)
@@ -13,7 +13,9 @@
 # SPDX-License-Identifier: MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later
 
 VERSION = 0.0.2
-C_TAG = v0.0.2
+# A tag or a commit of libexponentialcms generated from the contract of schema/: a commit of its main while its next
+# release is not out.
+C_REF = 5a25696395d637ea2e892f8361500b4ec1f1801c
 C_REPO = https://github.com/se7enxweb/exponentialcms-client-c
 CDIR = deps/exponentialcms-client-c
 
@@ -44,7 +46,8 @@ LIBS = libexpcobol.a $(C_LIBS) -lm
 all: libexpcobol.a $(EXAMPLES)
 
 deps:
-	test -d $(CDIR) || git clone --quiet --depth 1 --branch $(C_TAG) $(C_REPO) $(CDIR)
+	test -d $(CDIR) || { git init --quiet $(CDIR) && git -C $(CDIR) fetch --quiet --depth 1 $(C_REPO) $(C_REF) \
+	    && git -C $(CDIR) checkout --quiet FETCH_HEAD; } || { rm -rf $(CDIR); exit 1; }
 
 obj/exp_%.o: $(CDIR)/src/exp_%.c
 	@mkdir -p obj
