@@ -28,7 +28,7 @@ and IBM i (ILE COBOL): [docs/other-platforms.md](docs/other-platforms.md) (notes
 
 - GnuCOBOL 3.1 or later (`cobc`), a C compiler, GNU make, libcurl with its headers, pkg-config, git
 - Python 3 for the tests (the mock server) and for `scripts/generate.sh`
-- libexponentialcms: `make deps` clones its release tag v0.0.2 into `deps/`, and the build compiles it in with the
+- libexponentialcms: `make deps` fetches it at `C_REF` of the Makefile into `deps/`, and the build compiles it in with the
   User-Agent `exponentialcms-client-cobol/0.0.2`
 
 ## Install
